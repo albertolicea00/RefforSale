@@ -39,17 +39,12 @@ This project and everyone participating in it is governed by the [Code of Conduc
 
 ## Development Setup
 
-```bash
-# Fork and clone the repository
-git clone https://github.com/<your-username>/RefforSale.git
-cd RefforSale
-
-# Install dependencies
-npm install
-
-# Start the dev server
-npm run dev
-```
+1. Fork and clone the repository:
+   ```bash
+   git clone https://github.com/<your-username>/RefforSale.git
+   ```
+2. Open the project folder with **Unity Hub** (Unity 6000.0 LTS or newer).
+3. Open the match scene and press **Play** to verify everything runs before you start.
 
 ## Branching Strategy
 
@@ -93,7 +88,7 @@ docs: update project structure in README
 
 1. Create your branch from `main`.
 2. Make your changes, keeping commits small and focused.
-3. Ensure the project builds without errors (`npm run build`).
+3. Ensure the project compiles with no console errors and plays in the editor.
 4. Fill in the pull request template completely.
 5. Link the related issue (e.g. `Closes #42`).
 6. Wait for review — at least one approval is required before merging.
@@ -101,9 +96,9 @@ docs: update project structure in README
 ## Style Guidelines
 
 - **Language:** all code, comments, commit messages and documentation must be written in **English**.
-- Use ES modules (`import`/`export`).
-- Prefer small, single-responsibility modules — one system per file.
-- Keep gameplay values (mission timers, meter thresholds, payouts) in the `src/data/` definitions instead of hardcoding them in systems.
+- One class per file; gameplay systems are plain C# classes — only scene-facing components are MonoBehaviours.
+- Keep gameplay values (mission timers, meter thresholds, payouts) in ScriptableObjects under `Assets/Scripts/Data/` or as named constants — never inline magic numbers in scene code.
+- Always commit `.meta` files alongside new assets.
 - Keep the humor absurd and harmless: no real-world violence, no real teams, leagues or referees.
 
 Thanks for helping make the most corrupt referee in gaming history! 🏆

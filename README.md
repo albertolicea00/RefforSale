@@ -62,39 +62,45 @@ Each match comes with objectives like:
 
 | Layer | Technology |
 | --- | --- |
-| Engine | [Phaser 3](https://phaser.io/) |
-| Bundler | [Vite](https://vitejs.dev/) |
-| Language | JavaScript (ES modules) |
+| Engine | [Unity 6](https://unity.com/) (3D) |
+| Language | C# |
+| UI | uGUI + TextMeshPro |
+
+> The original 2D web prototype (Phaser 3 + Vite) lives on the [`phaser-prototype`](../../tree/phaser-prototype) branch.
 
 ## 🚀 Getting Started
 
-```bash
-# Clone the repository
-git clone https://github.com/albertolicea00/RefforSale.git
-cd RefforSale
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/albertolicea00/RefforSale.git
+   ```
+2. Open the project folder with **Unity Hub** (Unity 6000.0 LTS or newer — adjust `ProjectSettings/ProjectVersion.txt` to your installed version if prompted).
+3. Open (or create) the match scene — see [ARCHITECTURE.md](ARCHITECTURE.md) for the scene setup checklist.
+4. Press **Play**.
 
-# Install dependencies
-npm install
+### 🎮 Controls
 
-# Start the dev server
-npm run dev
-
-# Build for production
-npm run build
-```
+| Key | Action |
+| --- | --- |
+| WASD / Arrows | Move the referee |
+| `Y` | Unjustified yellow card |
+| `R` | Unjustified red card |
+| `Space` | Phantom penalty |
+| `T` | "Accidental" self-trip |
 
 ## 📁 Project Structure
 
 ```
-src/
-├── main.js              # Game bootstrap and Phaser config
-├── scenes/              # Phaser scenes (boot, match, UI)
-├── systems/             # Core gameplay systems
-│   ├── CorruptionMeter.js
-│   ├── BriberyPressure.js
-│   ├── MissionManager.js
-│   └── RandomEvents.js
-└── data/                # Missions, events and upgrade definitions
+Assets/Scripts/
+├── Core/                # MatchManager (clock + decision hub), Decision types
+├── Systems/             # Core gameplay systems (plain C# classes)
+│   ├── CorruptionMeter.cs
+│   ├── BriberyPressure.cs
+│   ├── MissionManager.cs
+│   └── RandomEvents.cs
+├── Data/                # ScriptableObject definitions (missions, events, upgrades)
+├── Players/             # RefereeController, PlayerAgent wander AI
+└── UI/                  # MatchHUD (read-only overlay)
 ```
 
 ## 🤝 Contributing

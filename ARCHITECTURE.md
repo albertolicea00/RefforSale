@@ -1,139 +1,151 @@
 # Architecture
 
-Technical overview of **Ref for Sale**. For contribution rules see [CONTRIBUTING.md](CONTRIBUTING.md); for the game pitch see [README.md](README.md).
+Technical overview of **Ref for Sale** (Unity 6, 3D). For contribution rules see [CONTRIBUTING.md](CONTRIBUTING.md); for the game pitch see [README.md](README.md). The retired 2D prototype lives on the `phaser-prototype` branch.
 
 ## High-Level Design
 
-The game is a single Phaser 3 application composed of three layers:
+The game is a Unity project composed of three layers:
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│                      Scenes                          │
-│  BootScene ──▶ MatchScene ◀──── UIScene (overlay)    │
-│                    │                                 │
-│              callDecision()                          │
-│                    │ fan-out                         │
-├────────────────────┼─────────────────────────────────┤
-│                  Systems (event emitters)            │
+│              Scene layer (MonoBehaviours)            │
+│  MatchManager ◀── RefereeController                  │
+│       │       ◀── MatchHUD (read-only)               │
+│  CallDecision()   PlayerAgent (wander AI)            │
+│       │ fan-out                                      │
+├───────┼──────────────────────────────────────────────┤
+│       ▼      Systems (plain C# classes)              │
 │  CorruptionMeter  BriberyPressure                    │
 │  MissionManager   RandomEvents                       │
 ├──────────────────────────────────────────────────────┤
-│                    Data (pure modules)               │
-│  missions.js      events.js      upgrades.js         │
+│           Data (ScriptableObjects, no logic)         │
+│  MissionDefinition  EventDefinition  UpgradeDefinition│
 └──────────────────────────────────────────────────────┘
 ```
 
-1. **Scenes** own rendering, input and the match clock.
-2. **Systems** own gameplay state and rules. Each is a plain class extending `Phaser.Events.EventEmitter`, instantiated by `MatchScene` and communicating exclusively through events.
-3. **Data** modules are logic-free definition pools consumed by systems.
+1. **Scene layer** owns rendering, input, physics and the match clock. Only these classes are MonoBehaviours.
+2. **Systems** own gameplay state and rules. Plain C# classes constructed in `MatchManager.Awake()`, communicating outward exclusively through `System.Action` events.
+3. **Data** is ScriptableObject definition pools (created via `Assets → Create → Ref for Sale/...`) serialized onto the MatchManager inspector.
 
-Dependencies point downward only: scenes know systems, systems know data, data knows nothing.
+Dependencies point downward only: scene layer knows systems, systems know data, data knows nothing.
 
 ## The Decision Pipeline
 
-Every refereeing action funnels through one hub, `MatchScene.callDecision(type)`:
+Every refereeing action funnels through one hub, `MatchManager.CallDecision(DecisionType)`:
 
 ```
-player input (Y / R / Space / T)
+player input (Y / R / Space / T in RefereeController)
         │
         ▼
-MatchScene.callDecision(type)
-        │  builds { type, minute, target }
-        │  target = nearest away player within 120px (or null)
-        ├──▶ CorruptionMeter.onDecision()   raises suspicion
-        ├──▶ MissionManager.onDecision()    advances matching missions
-        ├──▶ BriberyPressure.onDecision()   resets sponsor patience
-        └──▶ events.emit('decision')        anything else may listen
+MatchManager.CallDecision(type)
+        │  builds Decision { Type, Minute, Target }
+        │  Target = nearest Away PlayerAgent within decisionTargetRadius (else null)
+        ├──▶ CorruptionMeter.OnDecision()   raises suspicion
+        ├──▶ MissionManager.OnDecision()    advances matching missions
+        ├──▶ BriberyPressure.OnDecision()   resets sponsor patience
+        └──▶ DecisionCalled event           anything else may listen
 ```
 
-**Invariant:** new corrupt actions must go through `callDecision`. Never let a scene or system mutate another system's state directly.
+**Invariant:** new corrupt actions must go through `CallDecision`. Never let a component mutate another system's state directly.
 
-### Decision object
+### Decision struct
 
-```js
+```csharp
+public readonly struct Decision
 {
-  type: 'yellow-card' | 'red-card' | 'phantom-penalty' | 'self-trip' | 'ignored-foul',
-  minute: number,        // match minute the call was made
-  target: Sprite | null  // nearest away player, null if nobody was close
+    public readonly DecisionType Type;   // YellowCard | RedCard | PhantomPenalty | SelfTrip | IgnoredFoul
+    public readonly int Minute;          // match minute the call was made
+    public readonly PlayerAgent Target;  // nearest away player, null if nobody was close
 }
 ```
 
-A `null` target makes the call look extra suspicious (see `CorruptionMeter`).
+A `null` target makes the call 50% more suspicious (see `CorruptionMeter`).
 
 ## The Match Clock
 
-`MatchScene` runs a repeating timer (`REAL_SECONDS_PER_MATCH_MINUTE`, currently 1.5s = 1 match minute, 90 minutes total). Each tick:
+`MatchManager` runs a coroutine (`realSecondsPerMatchMinute`, default 1.5s = 1 match minute, 90 minutes total). Each tick:
 
-1. Increments `matchMinute` and emits `minute`.
-2. `BriberyPressure.onMinute()` — nag/payout-decay checks.
-3. `MissionManager.onMinute()` — deadline checks.
-4. `RandomEvents.maybeTrigger()` — chance roll for an absurd event.
-5. At minute 90: `endMatch()` → mission settlement → `match-over` event → scene pause.
+1. Increments `MatchMinute` and raises `MinuteTicked`.
+2. `CorruptionMeter.CoolDown()` — meter decay.
+3. `BriberyPressure.OnMinute()` — nag/payout-decay checks.
+4. `MissionManager.OnMinute()` — deadline checks.
+5. `RandomEvents.MaybeTrigger()` — chance roll for an absurd event.
+6. Busted meter or minute 90 → `EndMatch()` → mission settlement → `MatchEnded` event.
 
-All time-based logic keys off match minutes, never real time, so match speed can be tuned in one constant.
+All time-based logic keys off match minutes, never real time, so match speed is tunable in one inspector field.
 
 ## Systems
 
 ### CorruptionMeter
 
-- State: `value` (0–100), `busted`.
-- Each decision type has a suspicion cost (`SUSPICION` table); targetless calls cost +50%.
-- Cools down `COOL_DOWN_PER_MINUTE` every match minute.
-- At 100 emits `busted` — the crowd caught you, run over.
-- Events out: `changed(value)`, `busted`.
+- State: `Value` (0–100), `Busted`.
+- Each decision type has a suspicion cost (`Suspicion` table); targetless calls cost +50%.
+- Cools down `CoolDownPerMinute` every match minute.
+- At 100 raises `BustedOut` — the crowd caught you; MatchManager ends the run.
+- Events out: `Changed(float)`, `BustedOut`.
 
 ### BriberyPressure
 
-- Tracks `minutesSinceLastFavor`; every `NAG_INTERVAL_MINUTES` without a corrupt call sends a nag message and adds `PAYOUT_DECAY` to the payout penalty.
+- Tracks minutes since the last corrupt call; every `NagIntervalMinutes` without one sends a nag message and adds `PayoutDecay` to `PayoutPenalty`.
 - Any decision resets the counter; spicy calls (red card, phantom penalty) trigger praise messages.
-- Events out: `message(text)`, `payout-penalty(total)`.
+- Events out: `MessageSent(string)`, `PayoutPenaltyChanged(int)`.
 
 ### MissionManager
 
-- On match start shuffles the pool and draws `MISSIONS_PER_MATCH` (3).
-- Two mission shapes:
-  - **decision missions** — need `count` decisions of `decisionType`, optionally before `deadline`.
-  - **deny-goals missions** — complete by *surviving* until `deadline` (goal simulation pending, see Roadmap).
-- `settleMatch()` = sum of completed rewards − bribery payout penalty, floored at 0.
-- Events out: `missions-updated(active[])`.
+- On match start shuffles the pool and draws `MissionsPerMatch` (3) into `MissionState` wrappers (`Progress`, `Completed`, `Failed`).
+- Two mission kinds (`MissionKind`):
+  - **Decision** — needs `count` decisions of `decisionType`, optionally before `deadline`.
+  - **DenyGoals** — completes by *surviving* until `deadline` (goal simulation pending, see Roadmap).
+- `SettleMatch(payoutPenalty)` = sum of completed rewards − bribery payout penalty, floored at 0.
+- Events out: `MissionsUpdated(IReadOnlyList<MissionState>)`.
 
 ### RandomEvents
 
-- Per-minute chance roll (`EVENT_CHANCE_PER_MINUTE`) with a minimum gap (`MIN_MINUTES_BETWEEN_EVENTS`).
-- Effects mutate the corruption meter (`corruption-relief` / `corruption-spike`) or are pure flavor (`none`).
-- Events out: `event(def)` — UIScene renders the headline banner.
+- Per-minute chance roll (`EventChancePerMinute`) with a minimum gap (`MinMinutesBetweenEvents`).
+- Effects mutate the corruption meter (`CorruptionRelief` / `CorruptionSpike`) or are pure flavor (`None`).
+- Events out: `EventTriggered(EventDefinition)` — MatchHUD renders the headline banner.
 
 ## UI Layer
 
-`UIScene` runs in parallel with `MatchScene` (launched, not started) and is strictly read-only: it subscribes in `wireMatchEvents()` and renders. It never calls system methods that mutate state. UI elements:
+`MatchHUD` is strictly read-only: it subscribes in `Start()` and renders. It never calls system methods that mutate state. Widgets:
 
-- match clock, corruption bar (green → orange → red), mission checklist, sponsor message toast, event banner, full-time screen.
+- match clock, corruption fill bar (green → orange → red), mission checklist, sponsor message toast, event banner, full-time panel.
 
 ## Data Contracts
 
-| File | Shape | Consumed by |
+| ScriptableObject | Fields | Consumed by |
 | --- | --- | --- |
-| `data/missions.js` | `{ id, type, decisionType?, description, count?, deadline?, reward }` | MissionManager |
-| `data/events.js` | `{ id, headline, effect, amount? }` | RandomEvents |
-| `data/upgrades.js` | `{ id, name, description, cost, modifier }` | *(not wired yet)* |
+| `MissionDefinition` | `description, kind, decisionType, count, deadline (0 = none), reward` | MissionManager |
+| `EventDefinition` | `headline, effect, amount` | RandomEvents |
+| `UpgradeDefinition` | `displayName, description, cost, modifier fields` | *(not wired yet)* |
 
-Gameplay tuning lives in these files or in named constants at the top of the owning system — never inline in scene code.
+Gameplay tuning lives in these assets or in named constants at the top of the owning class — never inline in scene code.
+
+## Scene Setup Checklist
+
+No scene is committed yet. To build the match scene:
+
+1. Ground plane (~70×45) + directional light + camera (top-down/angled follow).
+2. Empty GameObject **MatchManager** with the `MatchManager` component; assign the referee transform and populate the mission/event pools with ScriptableObject assets (`Assets → Create → Ref for Sale/...`).
+3. Capsule **Referee** with `CharacterController` + `RefereeController` (assign MatchManager).
+4. ~5 capsules per team with `PlayerAgent` (set `Team` — Home = red = paid you, Away = blue = sabotage them).
+5. Canvas **HUD** with `MatchHUD`: TMP texts (clock, missions, sponsor, banner, full time), filled Image for the corruption bar, full-time panel (inactive).
 
 ## Adding Content — Checklists
 
 **New corrupt action:**
-1. Add suspicion value to `SUSPICION` in `CorruptionMeter.js`.
-2. Add key binding in `MatchScene.create()` and a `callDecision('<type>')` call in `handleActions()`.
-3. Optionally add missions using the new `decisionType` to `data/missions.js`.
+1. Add the value to the `DecisionType` enum and a suspicion cost to `CorruptionMeter.Suspicion`.
+2. Add a key binding + `CallDecision` call in `RefereeController.HandleActions()`.
+3. Optionally create mission assets using the new type.
 
-**New mission:** append to `data/missions.js` — no code changes needed if it uses an existing `decisionType`.
+**New mission:** create a `MissionDefinition` asset and add it to the MatchManager pool — no code changes if it uses an existing decision type.
 
-**New random event:** append to `data/events.js`; if it needs a new `effect`, handle it in `RandomEvents.applyEffect()`.
+**New random event:** create an `EventDefinition` asset; if it needs a new effect, extend `EventEffect` and handle it in `RandomEvents.ApplyEffect()`.
 
 ## Roadmap / Known Gaps
 
-- **Ball & goal simulation** — biggest gap; `deny-goals` missions currently auto-complete at their deadline because goals cannot happen yet.
-- **Player AI** — players are static rectangles; need wandering, diving, arguing and swarming behaviors.
-- **Upgrade system** — `data/upgrades.js` modifiers (`suspicionMultiplier`, `coolDownMultiplier`, `varBreakChanceBonus`, `payoutPenaltyMultiplier`) defined but not consumed; needs a shop scene and persistence.
+- **Ball & goal simulation** — biggest gap; `DenyGoals` missions currently auto-complete at their deadline because goals cannot happen yet.
+- **Player AI** — `PlayerAgent` only wanders; needs ball-chasing, diving, arguing and referee-swarming behaviors.
+- **Upgrade system** — `UpgradeDefinition` modifiers (`suspicionMultiplier`, `coolDownMultiplier`, `varBreakChanceBonus`, `payoutPenaltyMultiplier`) defined but not consumed; needs a shop scene and persistence.
 - **Meta loop** — money persistence between matches, match select, career progression.
-- **Real art & audio** — `BootScene` generates placeholder textures at runtime; replace with sprite sheets and add whistle/crowd SFX.
+- **Scene & art** — commit the match scene, prefabs and ScriptableObject content packs; replace capsules with character models; add whistle/crowd SFX.
