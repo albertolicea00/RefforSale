@@ -1,0 +1,27 @@
+{
+  "name": "ref-for-sale",
+  "version": "0.1.0",
+  "description": "A chaotic comedy game where you play as a bought referee completing secret corrupt objectives.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "game",
+    "phaser",
+    "comedy",
+    "referee",
+    "soccer"
+  ],
+  "author": "Alberto Licea",
+  "license": "MIT",
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}
