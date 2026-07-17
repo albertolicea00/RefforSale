@@ -1,60 +1,58 @@
-# --- Dependencies ---
-node_modules/
-.pnp/
-.pnp.js
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions
+# --- Unity generated ---
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
 
-# --- Build output ---
-dist/
-build/
-out/
-.vite/
-*.tsbuildinfo
+# Never ignore .meta files — Unity needs them versioned
+!*.meta
 
-# --- Environment & secrets ---
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-*.pem
-*.key
+# --- Asset store & packages cache ---
+[Aa]ssets/AssetStoreTools*
+[Aa]ssets/Plugins/Editor/JetBrains*
 
-# --- Logs ---
-logs/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-# --- Testing & coverage ---
-coverage/
-.nyc_output/
-*.lcov
-
-# --- Caches ---
-.cache/
-.parcel-cache/
-.eslintcache
-.stylelintcache
-.turbo/
-
-# --- Editors & IDEs ---
+# --- IDE ---
+.vs/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
 .idea/
-*.swp
-*.swo
-*.sublime-workspace
-*.sublime-project
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# --- Unity crash reports & profiler ---
+sysinfo.txt
+*.stackdump
+crashlytics-build.properties
+
+# --- Builds & packages ---
+*.apk
+*.aab
+*.unitypackage
+*.unitypackage.meta
+*.app
+ExportedObj/
+.consulo/
+
+# --- Addressables / streaming ---
+[Aa]ssets/[Aa]ddressable[Aa]ssets[Dd]ata/*/*.bin*
+[Aa]ssets/[Ss]treamingAssets/aa.meta
+[Aa]ssets/[Ss]treamingAssets/aa/*
 
 # --- OS junk ---
 .DS_Store
@@ -66,14 +64,9 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-# --- Game asset working files (keep exported assets, ignore sources) ---
+# --- Art source working files (keep exported assets, ignore sources) ---
 *.psd
-*.ase
-*.aseprite~
 *.blend1
 *.blend2
-
-# --- Misc ---
-*.tgz
-.tmp/
-temp/
+*.ase
+*.aseprite~
