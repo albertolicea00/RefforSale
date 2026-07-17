@@ -60,11 +60,10 @@ Each match comes with objectives like:
 
 ## 🛠️ Tech Stack
 
-| Layer | Technology |
-| --- | --- |
-| Engine | [Unity 6](https://unity.com/) (3D) |
-| Language | C# |
-| UI | uGUI + TextMeshPro |
+![Unity 6](https://img.shields.io/badge/Unity%206-000000?style=for-the-badge&logo=unity&logoColor=white)
+![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white)
+![uGUI](https://img.shields.io/badge/uGUI-00599C?style=for-the-badge&logo=unity&logoColor=white)
+![TextMeshPro](https://img.shields.io/badge/TextMeshPro-FF6A00?style=for-the-badge&logo=unity&logoColor=white)
 
 > The original 2D web prototype (Phaser 3 + Vite) lives on the [`phaser-prototype`](../../tree/phaser-prototype) branch.
 
@@ -106,10 +105,6 @@ Assets/Scripts/
 ## 🤝 Contributing
 
 Contributions are welcome! Please read the [Contributing Guidelines](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) before submitting a pull request.
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
 
 ---
 
